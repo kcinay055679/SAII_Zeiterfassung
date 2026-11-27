@@ -1,0 +1,22 @@
+filebeat.inputs:
+  - type: filestream
+    id: lm2-system
+    paths:
+      - /var/log/syslog
+      - /var/log/auth.log
+      - /var/log/kern.log
+    fields:
+      log_source: lm2-system
+    fields_under_root: true
+
+  - type: filestream
+    id: lm2-docker
+    paths:
+      - /var/lib/docker/containers/*/*.log
+    parsers:
+      - container: ~
+    processors:
+      - add_docker_metadata: ~
+
+output.logstash:
+  hosts: ["logstash:5044"]

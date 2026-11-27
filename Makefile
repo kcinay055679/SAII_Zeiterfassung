@@ -18,7 +18,7 @@ DOCKER_SOCK := $(patsubst unix://%,%,$(shell docker context inspect --format '{{
 DOCKER_USER := $(if $(ROOTLESS),,--user $(shell id -u):$(shell id -g))
 K3S_ARGS := $(if $(ROOTLESS),--k3s-arg "--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*")
 
-.PHONY: help test cluster build dev prod up down status smoke scan docs clean
+.PHONY: help test cluster build dev prod up down elk-up elk-down status smoke scan docs clean
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -58,6 +58,13 @@ up: test ## Run the app with Prometheus, node exporter and Grafana via docker co
 
 down: ## Stop the docker compose stack, keeps the volumes
 	docker compose down
+
+elk-up: ## Run the ELK logging stack (logging/compose.yaml) and create the Kibana data views
+	docker compose -f logging/compose.yaml up -d
+	./logging/setup-kibana.sh
+
+elk-down: ## Stop the ELK logging stack, keeps the volumes
+	docker compose -f logging/compose.yaml down
 
 status: ## Show pods, services, PVCs and ingress of both environments
 	kubectl get pods,svc,pvc,ingress -n zeiterfassung-dev -o wide
