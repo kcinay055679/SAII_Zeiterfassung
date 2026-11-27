@@ -82,7 +82,7 @@ make elk-down   # stop, keeps the data volumes
 | --- | --- | --- |
 | `elasticsearch` | 9200 | single node, heap 1 GB, security off (course setup only, no login) |
 | `kibana` | 5601 | Discover, data views `logs-*`, `logs-zeiterfassung-*`, `logs-lm2-system-*`, `logs-lm2-docker-*` |
-| `logstash` | 9600 (API), 5000 on localhost | routes into the indices below, `20-ssh-auth.conf` parses ssh logins |
+| `logstash` | 9600 (API), 5000 on localhost | routes into the indices below, `20-ssh-auth.conf` parses ssh logins, `30-zeiterfassung-http.conf` the app's access and error lines |
 | `filebeat` | – | reads `/var/log/{syslog,auth.log,kern.log}` and all docker container logs |
 
 | Index | What |
@@ -91,7 +91,9 @@ make elk-down   # stop, keeps the data volumes
 | `logs-lm2-system-*` | syslog, auth, kernel of the host |
 | `logs-lm2-docker-*` | all other containers |
 
-Test event without filebeat: `echo '{"message":"test","level":"ERROR"}' | nc -q1 localhost 5000` on LM2. Failed ssh logins: `event.action: "ssh-login" and event.outcome: "failure"`.
+Test event without filebeat: `echo '{"message":"test","level":"ERROR"}' | nc -q1 localhost 5000` on LM2. Failed ssh logins: `event.action: "ssh-login" and event.outcome: "failure"`. App errors (saved search `zeiterfassung-fehler`): `http.response.status_code >= 500 or log.level: ("ERROR" or "WARNING")`.
+
+Logstash has no automatic config reload: after a pipeline change, `git pull` and `docker restart saii-logstash`. Filebeat buffers in the meantime.
 
 ## step by step
 
