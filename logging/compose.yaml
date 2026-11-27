@@ -30,6 +30,8 @@ services:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
       SERVER_PUBLICBASEURL: http://192.168.120.60:5601
       I18N_LOCALE: en
+      TELEMETRY_OPTIN: "false"
+      TELEMETRY_ALLOWCHANGINGOPTINSTATUS: "false"
     ports:
       - "5601:5601"
     mem_limit: 1g
