@@ -15,7 +15,7 @@ until curl -fs "$KIBANA/api/status" | grep -q '"level":"available"'; do
 done
 
 for view in logs-* logs-zeiterfassung-* logs-lm2-system-* logs-lm2-docker-*; do
-  if curl -fs "$KIBANA/api/data_views" | grep -q "\"title\":\"$view\""; then
+  if curl -fs "$KIBANA/api/data_views" | grep -qF "\"title\":\"$view\""; then
     echo "data view $view exists"
     continue
   fi
