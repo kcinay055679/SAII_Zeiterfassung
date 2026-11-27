@@ -1,0 +1,84 @@
+name: saii-elk
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+    container_name: saii-elasticsearch
+    restart: unless-stopped
+    environment:
+      cluster.name: saii
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+    networks: [elk]
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.7
+    container_name: saii-kibana
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      SERVER_PUBLICBASEURL: http://192.168.120.60:5601
+      I18N_LOCALE: en
+    ports:
+      - "5601:5601"
+    mem_limit: 1g
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks: [elk]
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.5.7
+    container_name: saii-logstash
+    restart: unless-stopped
+    environment:
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
+      XPACK_MONITORING_ENABLED: "false"
+      API_HTTP_HOST: 0.0.0.0
+    ports:
+      - "9600:9600"
+      # direct JSON test events, only from LM2 itself
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+    mem_limit: 1g
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks: [elk]
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.7
+    container_name: saii-filebeat
+    hostname: li264-vmLM2
+    restart: unless-stopped
+    user: root
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat-data:/usr/share/filebeat/data
+    mem_limit: 256m
+    depends_on:
+      - logstash
+    networks: [elk]
+
+volumes:
+  elasticsearch-data:
+  filebeat-data:
+
+networks:
+  elk:

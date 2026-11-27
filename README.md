@@ -69,6 +69,30 @@ Alerts and what to do about them:
 
 There is no Alertmanager yet, so alerts are only visible at `:9090/alerts`. Mattermost comes later.
 
+### logging (ELK)
+
+`logging/compose.yaml` is a separate compose project `saii-elk`: Filebeat -> Logstash -> Elasticsearch -> Kibana, all 9.5.7. It runs next to the stack above and picks up its container logs.
+
+```bash
+make elk-up     # docker compose -f logging/compose.yaml up -d, then creates the kibana data views
+make elk-down   # stop, keeps the data volumes
+```
+
+| Service | Port | What |
+| --- | --- | --- |
+| `elasticsearch` | 9200 | single node, heap 1 GB, security off (course setup only, no login) |
+| `kibana` | 5601 | Discover, data views `logs-*`, `logs-zeiterfassung-*`, `logs-lm2-system-*`, `logs-lm2-docker-*` |
+| `logstash` | 9600 (API), 5000 on localhost | routes into the indices below, `20-ssh-auth.conf` parses ssh logins |
+| `filebeat` | – | reads `/var/log/{syslog,auth.log,kern.log}` and all docker container logs |
+
+| Index | What |
+| --- | --- |
+| `logs-zeiterfassung-*` | containers whose name contains `zeiterfassung`, JSON lines land under `app.*` |
+| `logs-lm2-system-*` | syslog, auth, kernel of the host |
+| `logs-lm2-docker-*` | all other containers |
+
+Test event without filebeat: `echo '{"message":"test","level":"ERROR"}' | nc -q1 localhost 5000` on LM2. Failed ssh logins: `event.action: "ssh-login" and event.outcome: "failure"`.
+
 ## step by step
 
 #### 1. registry and cluster

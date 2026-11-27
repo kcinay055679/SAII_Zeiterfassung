@@ -9,7 +9,7 @@ App and infrastructure share one repo ([ADR-0007](https://github.com/kcinay05567
 | `zeiterfassung/` | the app: Kustomize base with `dev` and `prod` overlays (Deployment, Service, PVC, Ingress). Later also PostgreSQL, NetworkPolicies, RBAC | exists |
 | `argocd/` | Argo CD install (Helm values or pinned manifests), the AppProject and one Application per folder here (app of apps) | planned |
 | `monitoring/` | kube-prometheus-stack values (Prometheus, Grafana, Alertmanager), ServiceMonitor, PrometheusRules with runbook links, Grafana dashboards as JSON, Alertmanager → Mattermost receiver | planned |
-| `logging/` | Loki or ELK values, log shipper | planned |
+| `logging/` | ELK on Kubernetes (the course requires ELK). Runs as Docker Compose from `logging/` at the repo root for now | planned |
 | `policies/` | Kyverno policies (no `latest`, no privileged, resources required) | planned |
 | `backup/` | CronJob with `pg_dump`, restore instructions | planned |
 
