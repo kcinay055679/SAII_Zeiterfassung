@@ -51,6 +51,7 @@ make down    # stop, keeps the data volumes
 | `zeiterfassung` | 8080 | the app, data in the volume `zeiterfassung-data` |
 | `prometheus` | 9090 | scrapes itself, the node exporter and the app's `/metrics` every 15 s, evaluates `monitoring/prometheus/alerts.yml` |
 | `node-exporter` | 9100 | host metrics (CPU, RAM, disk) of the machine it runs on |
+| `blackbox-exporter` | – (internal 9115) | probes the app's `/health` for the Prometheus job `zeiterfassung-health` |
 | `grafana` | 3000 | user `admin`, password `saii-demo` (course setup only). Dashboard "LM2 und Zeiterfassung" is provisioned |
 
 Without make: `docker compose up -d --build`. The app port can be moved with `APP_PORT=8090 docker compose up -d`, e.g. when `make dev` already uses 8080 on the same host.
@@ -61,13 +62,53 @@ Alerts and what to do about them:
 | --- | --- | --- |
 | `LM2NodeDown` | node exporter unreachable for 1 min | [lm2-node-down](monitoring/runbooks/lm2-node-down.md) |
 | `LM2HighMemoryUsage` | RAM > 85 % for 5 min | [lm2-high-memory](monitoring/runbooks/lm2-high-memory.md) |
-| `LM2HighCpuUsage` | CPU > 85 % for 5 min | [lm2-high-cpu](monitoring/runbooks/lm2-high-cpu.md) |
+| `LM2HighCpuUsage` | CPU > 85 % (1 min rate) for 1 min | [lm2-high-cpu](monitoring/runbooks/lm2-high-cpu.md) |
 | `LM2RootFilesystemLow` | `/` < 15 % free for 10 min | [lm2-root-filesystem-low](monitoring/runbooks/lm2-root-filesystem-low.md) |
 | `ZeiterfassungDown` | app `/metrics` unreachable for 1 min | [zeiterfassung-down](monitoring/runbooks/zeiterfassung-down.md) |
+| `ZeiterfassungUnhealthy` | blackbox probe of `/health` fails for 1 min | [zeiterfassung-unhealthy](monitoring/runbooks/zeiterfassung-unhealthy.md) |
 | `ZeiterfassungHighErrorRate` | > 5 % 5xx for 5 min | [zeiterfassung-errors](monitoring/runbooks/zeiterfassung-errors.md) |
 | `ZeiterfassungSlowStamps` | p95 of `POST /stamp` > 500 ms for 10 min | [zeiterfassung-slow-stamps](monitoring/runbooks/zeiterfassung-slow-stamps.md) |
 
-There is no Alertmanager yet, so alerts are only visible at `:9090/alerts`. Mattermost comes later.
+Prometheus still evaluates its own copy of the Tag 10 rules (`:9090/alerts`), there is no Alertmanager. The rules that notify are Grafana's (`monitoring/grafana/provisioning/alerting/rules.yml`, folder `SAII`), see the next section.
+
+### alerting (Mattermost)
+
+`mattermost/compose.yaml` is a separate compose project `saii-mattermost`: Mattermost Team Edition 12.1.1 on PostgreSQL 17, port 8065, all data in named volumes.
+
+```bash
+cp mattermost/env.example mattermost/.env && chmod 600 mattermost/.env   # set real passwords
+make mattermost-up   # start, create admin, team saii, channel alerts, webhook saii-alerts, restart grafana
+make elk-alerting    # Kibana trial licence, connector saii-mattermost, the two ELK rules
+make mattermost-down # stop, keeps the volumes
+```
+
+`setup-mattermost.sh` is idempotent: it uses `mmctl --local` in the container and writes the webhook URL to `.env` in the repo root, where Grafana (`MATTERMOST_WEBHOOK_URL`) and `setup-kibana-alerting.sh` pick it up.
+
+Grafana alerting is provisioned as code in `monitoring/grafana/provisioning/alerting/`:
+- `mattermost.yml`: contact point `Mattermost alerts` (webhook with a custom JSON payload, German message template `saii.mattermost.text`) and the notification policy tree. The default policy stays as the safety net, a child policy for `environment=dmz` + `team=saii` groups by `alertname, service, instance`, 30 s / 5 min / 4 h, resolved messages on.
+- `rules.yml`: the rules from the table above, all labelled `team=saii`, `environment=dmz`, `service`, `severity`, `host`.
+
+Kibana rules (`.es-query`, every minute, webhook connector `saii-mattermost`, Firing and Recovered message):
+
+| Rule | Index | Fires when | Runbook |
+| --- | --- | --- | --- |
+| `LM2 SSH-Fehlversuche` | `logs-lm2-system-*` | ≥ 3 failed ssh logins from one `source.ip` in 5 min | [lm2-ssh-failed-logins](monitoring/runbooks/lm2-ssh-failed-logins.md) |
+| `Zeiterfassung Serverfehler (ELK)` | `logs-zeiterfassung-*` | ≥ 5 responses ≥ 500 on one `url.path` in 5 min | [zeiterfassung-errors](monitoring/runbooks/zeiterfassung-errors.md) |
+
+The webhook connector needs a Gold licence or the trial. `make elk-alerting` starts the 30-day trial if the cluster runs basic; a trial can't be started twice on the same cluster.
+
+### secrets
+
+| Secret | Where | Mode | Who can read it |
+| --- | --- | --- | --- |
+| PostgreSQL password `POSTGRES_PASSWORD` | `mattermost/.env` on LM2 | 600 | `vmadmin`, root, and everyone in the `docker` group (`docker inspect` shows container env) |
+| Mattermost admin password `MM_ADMIN_PASSWORD` | `mattermost/.env` on LM2 | 600 | as above |
+| Mattermost webhook URL `MATTERMOST_WEBHOOK_URL` | `.env` in the repo root on LM2, Grafana container env, Kibana connector secret (encrypted saved object) | 600 | as above, plus Grafana admins (the webhook URL isn't a secure field in Grafana) and Kibana users (the URL is write-only in the connector UI) |
+| Kibana encryption key `KIBANA_ENCRYPTION_KEY` | `logging/.env` on LM2 (created by `make elk-up`) | 600 | as above |
+
+Every `.env` is gitignored. A backup copy lives only on the operator's laptop, never in Git, a screenshot, a runbook or Mattermost. Anyone with the webhook URL can post into `alerts`, so treat it like a password.
+
+Rotate the webhook: delete `saii-alerts` in Mattermost (Integrations → Incoming Webhooks, or `docker exec saii-mattermost mmctl --local webhook delete <id>`), run `./mattermost/setup-mattermost.sh` (creates a new one and rewrites `.env`), then `docker compose up -d --no-deps grafana` and `make elk-alerting`. Rotating `KIBANA_ENCRYPTION_KEY` makes existing connectors and rules unreadable, so rerun `make elk-alerting` after it.
 
 ### logging (ELK)
 

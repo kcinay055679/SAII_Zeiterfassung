@@ -37,7 +37,16 @@ services:
       - prometheus-data:/prometheus
     depends_on:
       - node-exporter
+      - blackbox-exporter
       - zeiterfassung
+
+  # probes /health from outside the app; up{job="zeiterfassung"} stays 1 while /metrics answers and /health fails
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.29.1
+    container_name: saii-blackbox-exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
 
   node-exporter:
     image: prom/node-exporter:v1.9.1
@@ -67,6 +76,10 @@ services:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: saii-demo
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://192.168.120.60:3000}
+      TZ: Europe/Zurich
+      # written to .env by mattermost/setup-mattermost.sh; the fallback only lets Grafana start without Mattermost
+      MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:-http://localhost:8065/hooks/not-set-up}
     volumes:
       - grafana-data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
