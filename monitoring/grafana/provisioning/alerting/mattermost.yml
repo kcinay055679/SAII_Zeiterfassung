@@ -9,9 +9,16 @@ templates:
       {{ if eq .Status "firing" }}:red_circle: **FIRING**{{ else }}:large_green_circle: **RESOLVED**{{ end }} · **{{ .Labels.alertname }}** · Priorität {{ .Labels.severity }}
       **Was:** {{ .Annotations.summary }}
       **Wo:** {{ .Labels.service }} auf {{ .Labels.host }}, Umgebung {{ .Labels.environment }}
-      **Seit:** {{ .StartsAt.Local.Format "02.01.2006 15:04:05" }}{{ if eq .Status "resolved" }} · **behoben:** {{ .EndsAt.Local.Format "02.01.2006 15:04:05" }}{{ end }}
+      {{ if eq .Status "firing" -}}
+      **Seit:** {{ .StartsAt.Local.Format "02.01.2006 15:04:05" }}
       **Messwert:** {{ .Annotations.value }} (Schwelle {{ .Annotations.threshold }})
       **Nächster Schritt:** {{ .Annotations.description }}
+      {{ else -}}
+      {{/* Grafana resets StartsAt when the alert resolves, so only the end time is meaningful here */ -}}
+      **Behoben:** {{ .EndsAt.Local.Format "02.01.2006 15:04:05" }}
+      **Messwert:** {{ .Annotations.value }} (Schwelle {{ .Annotations.threshold }})
+      **Nächster Schritt:** prüfen, ob der Dienst stabil läuft, Ursache und Massnahme dokumentieren.
+      {{ end -}}
       [Runbook]({{ .Annotations.runbook_url }}) · [Dashboard]({{ .Annotations.dashboard_url }})
 
       {{ end -}}
