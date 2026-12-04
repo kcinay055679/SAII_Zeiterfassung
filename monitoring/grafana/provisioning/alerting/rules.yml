@@ -1,0 +1,293 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: lm2
+    folder: SAII
+    interval: 10s
+    rules:
+      - uid: lm2-node-down
+        title: LM2NodeDown
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: 'up{job="lm2-node"}'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+          team: saii
+          environment: dmz
+          service: lm2
+          host: LM2
+        annotations:
+          summary: 'LM2 liefert keine Host-Metriken'
+          description: 'Prometheus erreicht den Node Exporter auf LM2 seit mindestens einer Minute nicht. Runbook abarbeiten: Node Exporter und LM2 prüfen.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: 'up = 0'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/lm2-node-down.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring
+      - uid: lm2-high-memory
+        title: LM2HighMemoryUsage
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: '100 * (1 - node_memory_MemAvailable_bytes{job="lm2-node"} / node_memory_MemTotal_bytes{job="lm2-node"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [85]}
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: saii
+          environment: dmz
+          service: lm2
+          host: LM2
+        annotations:
+          summary: 'RAM-Auslastung auf LM2 ist hoch'
+          description: 'Die RAM-Auslastung liegt seit mindestens fünf Minuten über 85 Prozent. Grösste Verbraucher mit docker stats finden.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: '85 %'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/lm2-high-memory.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring
+      - uid: lm2-high-cpu
+        title: LM2HighCpuUsage
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job="lm2-node",mode="idle"}[1m])))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [85]}
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: saii
+          environment: dmz
+          service: lm2
+          host: LM2
+        annotations:
+          summary: 'CPU-Auslastung auf LM2 ist hoch'
+          description: 'Die CPU-Auslastung der LM2 liegt seit mindestens einer Minute über 85 Prozent. Verursacher mit top und docker stats finden.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: '85 %'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/lm2-high-cpu.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring
+      - uid: lm2-root-fs-low
+        title: LM2RootFilesystemLow
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: '100 * node_filesystem_avail_bytes{job="lm2-node",mountpoint="/"} / node_filesystem_size_bytes{job="lm2-node",mountpoint="/"}'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [15]}
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: saii
+          environment: dmz
+          service: lm2
+          host: LM2
+        annotations:
+          summary: 'Root-Dateisystem auf LM2 wird knapp'
+          description: 'Auf / sind seit mindestens zehn Minuten weniger als 15 Prozent frei. Platz schaffen, bevor die Zeiterfassung nicht mehr schreiben kann.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: '15 % frei'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/lm2-root-filesystem-low.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring
+  - orgId: 1
+    name: zeiterfassung
+    folder: SAII
+    interval: 10s
+    rules:
+      - uid: zeiterfassung-down
+        title: ZeiterfassungDown
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: 'up{job="zeiterfassung"}'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+          team: saii
+          environment: dmz
+          service: zeiterfassung
+          host: LM2
+        annotations:
+          summary: 'Zeiterfassung ist nicht erreichbar'
+          description: 'Prometheus erreicht /metrics der Zeiterfassung seit mindestens einer Minute nicht. Personen können nicht stempeln. Container prüfen und neu starten.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: 'up = 0'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/zeiterfassung-down.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring
+      - uid: zeiterfassung-unhealthy
+        title: ZeiterfassungUnhealthy
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: 'probe_success{job="zeiterfassung-health"}'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+          team: saii
+          environment: dmz
+          service: zeiterfassung
+          host: LM2
+        annotations:
+          summary: 'Zeiterfassung ist unhealthy (/health schlägt fehl)'
+          description: 'Der Health-Check /health antwortet seit mindestens einer Minute nicht mit 200, Stempeln schlägt wahrscheinlich fehl. Runbook abarbeiten: /health und /data im Container prüfen.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: 'probe_success = 0'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/zeiterfassung-unhealthy.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring
+      - uid: zeiterfassung-errors
+        title: ZeiterfassungHighErrorRate
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: '100 * sum(rate(http_requests_total{job="zeiterfassung",status=~"5.."}[5m])) / sum(rate(http_requests_total{job="zeiterfassung"}[5m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [5]}
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: saii
+          environment: dmz
+          service: zeiterfassung
+          host: LM2
+        annotations:
+          summary: 'Zeiterfassung liefert viele Serverfehler'
+          description: 'Mehr als 5 Prozent der Anfragen enden seit mindestens fünf Minuten mit 5xx. Logs und /health prüfen.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: '5 %'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/zeiterfassung-errors.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring
+      - uid: zeiterfassung-slow-stamps
+        title: ZeiterfassungSlowStamps
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: '1000 * histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="zeiterfassung",endpoint="/stamp"}[5m])))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [500]}
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          team: saii
+          environment: dmz
+          service: zeiterfassung
+          host: LM2
+        annotations:
+          summary: 'Stempeln ist langsam'
+          description: 'Das p95 der Stempelanfragen liegt seit mindestens zehn Minuten über 500 ms. CPU-Last auf LM2 prüfen.'
+          value: '{{ if .Values.A.Value }}{{ humanize .Values.A.Value }}{{ else }}0{{ end }}'
+          threshold: '500 ms'
+          runbook_url: https://github.com/kcinay055679/SAII_Zeiterfassung/blob/main/monitoring/runbooks/zeiterfassung-slow-stamps.md
+          dashboard_url: http://192.168.120.60:3000/d/lm2-kundenmonitoring

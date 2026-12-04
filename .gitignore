@@ -5,3 +5,5 @@ __pycache__/
 data/
 docs_reference*/
 docs_reference*.zip
+.env
+.env.tmp

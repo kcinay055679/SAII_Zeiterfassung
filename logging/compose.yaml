@@ -32,6 +32,8 @@ services:
       I18N_LOCALE: en
       TELEMETRY_OPTIN: "false"
       TELEMETRY_ALLOWCHANGINGOPTINSTATUS: "false"
+      # alerting rules and connectors are stored encrypted, the key must stay the same across restarts
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?run make elk-up, it creates logging/.env}
     ports:
       - "5601:5601"
     mem_limit: 1536m

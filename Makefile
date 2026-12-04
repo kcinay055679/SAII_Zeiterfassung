@@ -18,7 +18,7 @@ DOCKER_SOCK := $(patsubst unix://%,%,$(shell docker context inspect --format '{{
 DOCKER_USER := $(if $(ROOTLESS),,--user $(shell id -u):$(shell id -g))
 K3S_ARGS := $(if $(ROOTLESS),--k3s-arg "--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*")
 
-.PHONY: help test cluster build dev prod up down elk-up elk-down status smoke scan docs clean
+.PHONY: help test cluster build dev prod up down elk-up elk-down elk-alerting mattermost-up mattermost-down status smoke scan docs clean
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -60,11 +60,24 @@ down: ## Stop the docker compose stack, keeps the volumes
 	docker compose down
 
 elk-up: ## Run the ELK logging stack (logging/compose.yaml) and create the Kibana data views
+	@[ -f logging/.env ] || { umask 077; echo "KIBANA_ENCRYPTION_KEY=$$(openssl rand -hex 32)" > logging/.env; echo "logging/.env created"; }
 	docker compose -f logging/compose.yaml up -d
 	./logging/setup-kibana.sh
 
 elk-down: ## Stop the ELK logging stack, keeps the volumes
 	docker compose -f logging/compose.yaml down
+
+elk-alerting: ## Kibana trial licence, Mattermost connector and the ELK alert rules
+	./logging/setup-kibana-alerting.sh
+
+mattermost-up: ## Run Mattermost, create admin, team, channel and webhook, restart Grafana with the webhook
+	@[ -f mattermost/.env ] || { echo "mattermost/.env missing: cp mattermost/env.example mattermost/.env, chmod 600, set the passwords" >&2; exit 1; }
+	docker compose -f mattermost/compose.yaml up -d
+	./mattermost/setup-mattermost.sh
+	docker compose up -d --no-deps grafana
+
+mattermost-down: ## Stop Mattermost, keeps the volumes
+	docker compose -f mattermost/compose.yaml down
 
 status: ## Show pods, services, PVCs and ingress of both environments
 	kubectl get pods,svc,pvc,ingress -n zeiterfassung-dev -o wide
