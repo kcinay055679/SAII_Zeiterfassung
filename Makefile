@@ -18,7 +18,7 @@ DOCKER_SOCK := $(patsubst unix://%,%,$(shell docker context inspect --format '{{
 DOCKER_USER := $(if $(ROOTLESS),,--user $(shell id -u):$(shell id -g))
 K3S_ARGS := $(if $(ROOTLESS),--k3s-arg "--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*")
 
-.PHONY: help test cluster build dev prod up down elk-up elk-down elk-alerting mattermost-up mattermost-down status smoke scan docs clean
+.PHONY: help test cluster build dev prod up down elk-up elk-down elk-alerting mattermost-up mattermost-down backup restore status smoke scan docs clean
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -78,6 +78,13 @@ mattermost-up: ## Run Mattermost, create admin, team, channel and webhook, resta
 
 mattermost-down: ## Stop Mattermost, keeps the volumes
 	docker compose -f mattermost/compose.yaml down
+
+backup: ## Back up the Zeiterfassung DB to ~/backups/zeiterfassung, encrypted (runs on LM2)
+	./backup/backup-zeiterfassung.sh
+
+restore: ## Restore the Zeiterfassung DB: make restore FILE=<backup.db.age> KEY=<age key file>
+	@[ -n "$(FILE)" ] && [ -n "$(KEY)" ] || { echo "usage: make restore FILE=<backup.db.age> KEY=<age key file>" >&2; exit 1; }
+	./backup/restore-zeiterfassung.sh "$(FILE)" "$(KEY)"
 
 status: ## Show pods, services, PVCs and ingress of both environments
 	kubectl get pods,svc,pvc,ingress -n zeiterfassung-dev -o wide
