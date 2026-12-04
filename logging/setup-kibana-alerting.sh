@@ -49,7 +49,7 @@ fired = "\n".join([
     f":red_circle: **FIRING** · **{name}** · Priorität warning",
     what,
     "**Wo:** LM2, Umgebung dmz",
-    f"**Gruppe ({field}):** {{{{context.group}}}} · **Anzahl:** {{{{context.value}}}} in {window} Minuten (Schwelle ≥ {int(above) + 1})",
+    f"**Gruppe ({field}):** {{{{alert.id}}}} · **Anzahl:** {{{{context.value}}}} in {window} Minuten (Schwelle ≥ {int(above) + 1})",
     "**Zeit:** " + swiss("context.date"),
     "**Treffer:**",
     "{{#context.hits}}- " + swiss("_source.@timestamp") + " · " + hit + "\n{{/context.hits}}",
