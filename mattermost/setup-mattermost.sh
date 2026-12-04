@@ -42,9 +42,15 @@ else
 fi
 mmctl channel users add "$TEAM:$CHANNEL" "$MM_ADMIN_USER" >/dev/null
 
+# mmctl prints one JSON value per webhook kind, "null" when there are none
 hook_id=$(mmctl webhook list --json 2>/dev/null | python3 -Ic '
 import json, sys
-hooks = json.loads(sys.stdin.read() or "[]")
+text, pos, hooks = sys.stdin.read(), 0, []
+dec = json.JSONDecoder()
+while text[pos:].strip():
+    value, end = dec.raw_decode(text[pos:].lstrip())
+    pos = len(text) - len(text[pos:].lstrip()) + end
+    hooks += value if isinstance(value, list) else [value] if value else []
 print(next((h["id"] for h in hooks if h.get("display_name") == "saii-alerts"), ""))')
 if [ -n "$hook_id" ]; then
   echo "incoming webhook for $CHANNEL exists"
