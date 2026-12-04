@@ -103,7 +103,7 @@ The webhook connector needs a Gold licence or the trial. `make elk-alerting` sta
 | --- | --- | --- | --- |
 | PostgreSQL password `POSTGRES_PASSWORD` | `mattermost/.env` on LM2 | 600 | `vmadmin`, root, and everyone in the `docker` group (`docker inspect` shows container env) |
 | Mattermost admin password `MM_ADMIN_PASSWORD` | `mattermost/.env` on LM2 | 600 | as above |
-| Mattermost webhook URL `MATTERMOST_WEBHOOK_URL` | `.env` in the repo root on LM2, Grafana container env, Kibana connector secret (encrypted saved object) | 600 | as above, plus Grafana admins (the webhook URL isn't a secure field in Grafana) and Kibana users (the URL is write-only in the connector UI) |
+| Mattermost webhook URL `MATTERMOST_WEBHOOK_URL` | `.env` in the repo root on LM2, Grafana container env and contact point, Kibana connector `saii-mattermost` | 600 | as above, plus Grafana admins and everyone who reaches Kibana: neither Grafana's webhook integration nor Kibana's `.webhook` connector treats the URL as a secret field, and Kibana runs without login |
 | Kibana encryption key `KIBANA_ENCRYPTION_KEY` | `logging/.env` on LM2 (created by `make elk-up`) | 600 | as above |
 
 Every `.env` is gitignored. A backup copy lives only on the operator's laptop, never in Git, a screenshot, a runbook or Mattermost. Anyone with the webhook URL can post into `alerts`, so treat it like a password.

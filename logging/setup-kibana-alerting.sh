@@ -23,9 +23,10 @@ until curl -fs "$KIBANA/api/status" | grep -q '"level":"available"'; do
 done
 
 CONNECTOR=saii-mattermost
-# the URL goes in through stdin, so it never shows up in ps
+# the URL goes in through stdin, so it never shows up in ps. The .webhook connector keeps it in
+# config, not in the encrypted secrets (those are only user/password), so Kibana users can read it
 connector_body() {
-  printf '{"name":"Mattermost alerts",%s"config":{"method":"post","hasAuth":false,"headers":{"Content-Type":"application/json"}},"secrets":{"url":"%s"}}' \
+  printf '{"name":"Mattermost alerts",%s"config":{"url":"%s","method":"post","hasAuth":false,"headers":{"Content-Type":"application/json"}},"secrets":{}}' \
     "$1" "$MATTERMOST_WEBHOOK_URL"
 }
 if kb "$KIBANA/api/actions/connector/$CONNECTOR" >/dev/null 2>&1; then
