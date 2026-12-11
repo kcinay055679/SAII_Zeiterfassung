@@ -17,19 +17,11 @@ Mattermost, Grafana, Elasticsearch and the config are not covered here yet (conf
 ## setup
 
 1. on the laptop: `age-keygen -o ~/.config/saii/backup-age-key.txt`, store the file in the password manager, put the printed public key into `backup/age-recipients.txt`, commit it
-2. LM1 and LM2: `sudo apt install age`, `git pull` in the clone
-3. LM2 crontab (`crontab -e`):
-   ```
-   0 7-19,23 * * * $HOME/SAII_Zeiterfassung/backup/backup-zeiterfassung.sh >> $HOME/backups/backup.log 2>&1
-   ```
-4. LM1: `ssh-keygen -t ed25519 -N '' -f ~/.ssh/backup_lm2`, then on LM2 add the public key to `~/.ssh/authorized_keys` as
-   ```
-   restrict,command="rrsync -ro /home/vmadmin/backups/zeiterfassung" ssh-ed25519 AAAA... backup@lm1
-   ```
-5. LM1 crontab:
-   ```
-   15 7-19,23 * * * $HOME/workspace/HF_SAII_f-ju-gothe/zeiterfassung/backup/pull-backups.sh >> $HOME/backups/pull.log 2>&1
-   ```
+2. LM1 and LM2: `git pull` in the clone
+3. LM1: `backup/install.sh lm1` installs `age`, creates the pull key `~/.ssh/backup_lm2`, adds the cron job and prints the command for LM2
+4. LM2: `backup/install.sh lm2 '<pull key>'` with the key from step 3. installs `age`, adds the cron job and the key to `~/.ssh/authorized_keys` as `restrict,command="rrsync -ro ~/backups/zeiterfassung"`
+
+Both can run again, nothing gets added twice. Cron on LM2 runs `backup-zeiterfassung.sh` at `0 7-19,23`, on LM1 `pull-backups.sh` at `15 7-19,23`, logs in `~/backups/`.
 
 Check: `make backup` on LM2, then `pull-backups.sh` on LM1 lists the new file.
 

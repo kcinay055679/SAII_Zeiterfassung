@@ -115,14 +115,14 @@ Rotate the webhook: delete `saii-alerts` in Mattermost (Integrations → Incomin
 `logging/compose.yaml` is a separate compose project `saii-elk`: Filebeat -> Logstash -> Elasticsearch -> Kibana, all 9.5.7. It runs next to the stack above and picks up its container logs.
 
 ```bash
-make elk-up     # docker compose -f logging/compose.yaml up -d, then creates the kibana data views
+make elk-up     # docker compose -f logging/compose.yaml up -d, then creates the kibana data views and imports the saved searches
 make elk-down   # stop, keeps the data volumes
 ```
 
 | Service | Port | What |
 | --- | --- | --- |
 | `elasticsearch` | 9200 | single node, heap 1 GB, security off (course setup only, no login) |
-| `kibana` | 5601 | Discover, data views `logs-*`, `logs-zeiterfassung-*`, `logs-lm2-system-*`, `logs-lm2-docker-*` |
+| `kibana` | 5601 | Discover, data views `logs-*`, `logs-zeiterfassung-*`, `logs-lm2-system-*`, `logs-lm2-docker-*`, saved searches from `logging/kibana/saved-searches.ndjson` |
 | `logstash` | 9600 (API), 5000 on localhost | routes into the indices below, `20-ssh-auth.conf` parses ssh logins, `30-zeiterfassung-http.conf` the app's access and error lines |
 | `filebeat` | – | reads `/var/log/{syslog,auth.log,kern.log}` and all docker container logs |
 
@@ -132,7 +132,7 @@ make elk-down   # stop, keeps the data volumes
 | `logs-lm2-system-*` | syslog, auth, kernel of the host |
 | `logs-lm2-docker-*` | all other containers |
 
-Test event without filebeat: `echo '{"message":"test","level":"ERROR"}' | nc -q1 localhost 5000` on LM2. Failed ssh logins: `event.action: "ssh-login" and event.outcome: "failure"`. App errors (saved search `zeiterfassung-fehler`): `http.response.status_code >= 500 or log.level: ("ERROR" or "WARNING")`.
+Test event without filebeat: `echo '{"message":"test","level":"ERROR"}' | nc -q1 localhost 5000` on LM2. Failed ssh logins (saved search `lm2-ssh-failed-logins`): `event.action: "ssh-login" and event.outcome: "failure"`. App errors (saved search `zeiterfassung-fehler`): `http.response.status_code >= 500 or log.level: ("ERROR" or "WARNING")`.
 
 Logstash has no automatic config reload: after a pipeline change, `git pull` and `docker restart saii-logstash`. Filebeat buffers in the meantime.
 
@@ -269,6 +269,10 @@ docker-compose.yml                  app + Prometheus + node exporter + Grafana, 
 monitoring/prometheus/              scrape config and alert rules
 monitoring/grafana/                 provisioned datasource and dashboard
 monitoring/runbooks/                one runbook per alert (German)
+monitoring/fault-data-readonly.sh   controlled 5xx fault for the alert tests, `make fault`
+logging/                            ELK stack, Logstash pipelines, Kibana data views, saved searches and alert rules
+mattermost/                         Mattermost compose project and its setup script
+backup/                             DB backup, pull to LM1, restore, cron install (`make backup-install`)
 docs/decisions.md                   every decision from planning
 docs/abgabe.typ                     Tag 5 submission, `make docs` builds docs/abgabe.pdf in a container
 ```

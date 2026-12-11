@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+cd "$(dirname "$0")"
 KIBANA=${KIBANA:-http://localhost:5601}
 ELASTIC=${ELASTIC:-http://localhost:9200}
 
@@ -24,3 +25,17 @@ for view in logs-* logs-zeiterfassung-* logs-lm2-system-* logs-lm2-docker-*; do
     -d "{\"data_view\":{\"title\":\"$view\",\"name\":\"$view\",\"timeFieldName\":\"@timestamp\"}}" >/dev/null
   echo "data view $view created"
 done
+
+# data view ids are random per install, the file references them by title
+views=$(curl -fs "$KIBANA/api/data_views")
+python3 -I -c '
+import json, sys
+ids = {v["title"]: v["id"] for v in json.loads(sys.argv[1])["data_view"]}
+for line in open("kibana/saved-searches.ndjson"):
+    o = json.loads(line)
+    for r in o["references"]:
+        r["id"] = ids[r["id"]]
+    print(json.dumps(o, ensure_ascii=False))
+' "$views" | curl -fsS -X POST "$KIBANA/api/saved_objects/_import?overwrite=true" -H 'kbn-xsrf: true' \
+  -F 'file=@-;filename=saved-searches.ndjson' | grep -q '"success":true'
+echo "saved searches imported"

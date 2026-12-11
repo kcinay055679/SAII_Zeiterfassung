@@ -18,7 +18,7 @@ DOCKER_SOCK := $(patsubst unix://%,%,$(shell docker context inspect --format '{{
 DOCKER_USER := $(if $(ROOTLESS),,--user $(shell id -u):$(shell id -g))
 K3S_ARGS := $(if $(ROOTLESS),--k3s-arg "--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*")
 
-.PHONY: help test cluster build dev prod up down elk-up elk-down elk-alerting mattermost-up mattermost-down backup restore status smoke scan docs clean
+.PHONY: help test cluster build dev prod up down elk-up elk-down elk-alerting mattermost-up mattermost-down backup backup-install restore fault status smoke scan docs clean
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -59,7 +59,7 @@ up: test ## Run the app with Prometheus, node exporter and Grafana via docker co
 down: ## Stop the docker compose stack, keeps the volumes
 	docker compose down
 
-elk-up: ## Run the ELK logging stack (logging/compose.yaml) and create the Kibana data views
+elk-up: ## Run the ELK logging stack (logging/compose.yaml) and create the Kibana data views and saved searches
 	@[ -f logging/.env ] || { umask 077; echo "KIBANA_ENCRYPTION_KEY=$$(openssl rand -hex 32)" > logging/.env; echo "logging/.env created"; }
 	docker compose -f logging/compose.yaml up -d
 	./logging/setup-kibana.sh
@@ -82,9 +82,16 @@ mattermost-down: ## Stop Mattermost, keeps the volumes
 backup: ## Back up the Zeiterfassung DB to ~/backups/zeiterfassung, encrypted (runs on LM2)
 	./backup/backup-zeiterfassung.sh
 
+backup-install: ## Install age and the backup cron jobs: make backup-install HOST=lm1, then HOST=lm2 KEY='<pull key>'
+	@[ -n "$(HOST)" ] || { echo "usage: make backup-install HOST=lm1|lm2 [KEY='<pull key>']" >&2; exit 1; }
+	./backup/install.sh $(HOST) $(if $(KEY),"$(KEY)")
+
 restore: ## Restore the Zeiterfassung DB: make restore FILE=<backup.db.age> KEY=<age key file>
 	@[ -n "$(FILE)" ] && [ -n "$(KEY)" ] || { echo "usage: make restore FILE=<backup.db.age> KEY=<age key file>" >&2; exit 1; }
 	./backup/restore-zeiterfassung.sh "$(FILE)" "$(KEY)"
+
+fault: ## Controlled 5xx fault on LM2 (/data read-only): make fault MODE=auto|manual [LABEL=name]
+	./monitoring/fault-data-readonly.sh $(or $(MODE),manual) $(or $(LABEL),fault)
 
 status: ## Show pods, services, PVCs and ingress of both environments
 	kubectl get pods,svc,pvc,ingress -n zeiterfassung-dev -o wide
