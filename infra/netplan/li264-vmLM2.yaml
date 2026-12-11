@@ -1,0 +1,15 @@
+network:
+  ethernets:
+    eth0:
+      addresses:
+      - 192.168.120.60/24
+      routes:
+        - to: default
+          via: 192.168.120.4
+      nameservers:
+        addresses:
+        - 192.168.120.4
+        - 9.9.9.9
+        search:
+        - smartlearn.dmz
+  version: 2

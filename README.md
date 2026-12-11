@@ -37,7 +37,7 @@ Then open:
 
 ## docker compose (LM2)
 
-`docker-compose.yml` runs the app together with its monitoring, no Kubernetes needed. This is how LM2 runs today, until Argo CD takes over.
+`docker-compose.yml` runs the app together with its monitoring, no Kubernetes needed. This is how LM2 runs today, until Argo CD takes over. A fresh LM2 gets its network, packages and clone from `infra/setup-lm.sh lm2`, see [infra](infra/README.md).
 
 ```bash
 git clone https://github.com/kcinay055679/SAII_Zeiterfassung.git
@@ -273,6 +273,7 @@ monitoring/fault-data-readonly.sh   controlled 5xx fault for the alert tests, `m
 logging/                            ELK stack, Logstash pipelines, Kibana data views, saved searches and alert rules
 mattermost/                         Mattermost compose project and its setup script
 backup/                             DB backup, pull to LM1, restore, cron install (`make backup-install`)
+infra/                              VM setup: netplan, hostnames, packages, Tailscale on KL1
 docs/decisions.md                   every decision from planning
 docs/abgabe.typ                     Tag 5 submission, `make docs` builds docs/abgabe.pdf in a container
 ```
